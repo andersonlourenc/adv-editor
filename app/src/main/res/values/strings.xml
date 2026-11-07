@@ -1,13 +1,21 @@
 <resources>
     <string name="app_name">ADV Editor</string>
-    <string name="configure_folder_title">Configure a pasta de trabalho</string>
-    <string name="configure_folder_description">Selecione ou crie a pasta Movies/videos. O app guardará o acesso para as próximas utilizações.</string>
-    <string name="select_videos_folder">Selecionar pasta videos</string>
-    <string name="working_folder">Pasta de trabalho</string>
-    <string name="folder_ready">Pasta pronta para receber vídeos.</string>
-    <string name="change_folder">Alterar pasta</string>
-    <string name="folder_selected">Pasta videos configurada.</string>
-    <string name="invalid_videos_folder">Selecione ou crie uma pasta chamada videos.</string>
-    <string name="folder_access_error">Não foi possível manter o acesso à pasta selecionada.</string>
-    <string name="loading_library">Carregando a pasta de trabalho</string>
+    <string name="add_video">Adicionar vídeo</string>
+    <string name="importing_video">Adicionando vídeo</string>
+    <string name="loading_editor">Carregando o editor</string>
+    <string name="no_video_title">Nenhum vídeo adicionado</string>
+    <string name="no_video_description">Toque em + para escolher um vídeo. Uma cópia será salva em Movies/videos.</string>
+    <string name="audio_descriptions">Audiodescrições</string>
+    <string name="description_text">Texto da audiodescrição</string>
+    <string name="description_placeholder">Descreva o que acontece neste momento do vídeo.</string>
+    <string name="current_description_time">Tempo atual: %1$s</string>
+    <string name="add_description">Adicionar audiodescrição</string>
+    <string name="no_audio_descriptions">As audiodescrições adicionadas aparecerão aqui.</string>
+    <string name="unsaved_descriptions">Alterações ainda não salvas</string>
+    <string name="video_imported">%1$s foi salvo em Movies/videos.</string>
+    <string name="video_already_exists">%1$s já existe em Movies/videos.</string>
+    <string name="invalid_video_file">O arquivo selecionado não é um vídeo compatível.</string>
+    <string name="library_access_error">Não foi possível acessar Movies/videos.</string>
+    <string name="video_import_error">Não foi possível adicionar o vídeo.</string>
+    <string name="storage_permission_denied">Permita o acesso ao armazenamento para adicionar vídeos neste dispositivo.</string>
 </resources>
