@@ -1,3 +1,13 @@
 <resources>
     <string name="app_name">ADV Editor</string>
+    <string name="configure_folder_title">Configure a pasta de trabalho</string>
+    <string name="configure_folder_description">Selecione ou crie a pasta Movies/videos. O app guardará o acesso para as próximas utilizações.</string>
+    <string name="select_videos_folder">Selecionar pasta videos</string>
+    <string name="working_folder">Pasta de trabalho</string>
+    <string name="folder_ready">Pasta pronta para receber vídeos.</string>
+    <string name="change_folder">Alterar pasta</string>
+    <string name="folder_selected">Pasta videos configurada.</string>
+    <string name="invalid_videos_folder">Selecione ou crie uma pasta chamada videos.</string>
+    <string name="folder_access_error">Não foi possível manter o acesso à pasta selecionada.</string>
+    <string name="loading_library">Carregando a pasta de trabalho</string>
 </resources>
