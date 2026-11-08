@@ -13,12 +13,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -105,11 +107,15 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
             }
         },
         onPlaybackPositionChanged = viewModel::updatePlaybackPosition,
+        onVideoDurationChanged = viewModel::updateVideoDuration,
         onDescriptionTextChanged = viewModel::updateDescriptionText,
-        onAddDescription = viewModel::addDescription,
+        onDescriptionTimeChanged = viewModel::updateDescriptionTime,
+        onSaveDescription = viewModel::saveDescription,
+        onEditDescription = viewModel::editDescription,
+        onCancelDescriptionEditing = viewModel::cancelDescriptionEditing,
+        onDeleteDescription = viewModel::deleteDescription,
     )
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorScreen(
@@ -117,8 +123,13 @@ private fun EditorScreen(
     snackbarHostState: SnackbarHostState,
     onAddVideo: () -> Unit,
     onPlaybackPositionChanged: (Uri, Long) -> Unit,
+    onVideoDurationChanged: (Uri, Long) -> Unit,
     onDescriptionTextChanged: (String) -> Unit,
-    onAddDescription: () -> Unit,
+    onDescriptionTimeChanged: (String) -> Unit,
+    onSaveDescription: () -> Unit,
+    onEditDescription: (Long) -> Unit,
+    onCancelDescriptionEditing: () -> Unit,
+    onDeleteDescription: () -> Unit,
 ) {
     val addVideoDescription = stringResource(R.string.add_video)
     Scaffold(
@@ -155,14 +166,15 @@ private fun EditorScreen(
             }
         } else {
             EditorContent(
-                video = uiState.video,
-                playbackPositionMs = uiState.playbackPositionMs,
-                isImporting = uiState.isImporting,
+                uiState = uiState,
                 onPlaybackPositionChanged = onPlaybackPositionChanged,
-                descriptionText = uiState.descriptionText,
-                descriptions = uiState.descriptions,
+                onVideoDurationChanged = onVideoDurationChanged,
                 onDescriptionTextChanged = onDescriptionTextChanged,
-                onAddDescription = onAddDescription,
+                onDescriptionTimeChanged = onDescriptionTimeChanged,
+                onSaveDescription = onSaveDescription,
+                onEditDescription = onEditDescription,
+                onCancelDescriptionEditing = onCancelDescriptionEditing,
+                onDeleteDescription = onDeleteDescription,
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -171,14 +183,15 @@ private fun EditorScreen(
 
 @Composable
 private fun EditorContent(
-    video: VideoProject?,
-    playbackPositionMs: Long,
-    isImporting: Boolean,
+    uiState: EditorUiState,
     onPlaybackPositionChanged: (Uri, Long) -> Unit,
-    descriptionText: String,
-    descriptions: List<AudioDescription>,
+    onVideoDurationChanged: (Uri, Long) -> Unit,
     onDescriptionTextChanged: (String) -> Unit,
-    onAddDescription: () -> Unit,
+    onDescriptionTimeChanged: (String) -> Unit,
+    onSaveDescription: () -> Unit,
+    onEditDescription: (Long) -> Unit,
+    onCancelDescriptionEditing: () -> Unit,
+    onDeleteDescription: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -188,8 +201,9 @@ private fun EditorContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (video == null || isImporting) {
-            EmptyVideoArea(isImporting)
+        val video = uiState.video
+        if (video == null || uiState.isImporting) {
+            EmptyVideoArea(uiState.isImporting)
         } else {
             Text(
                 text = video.name,
@@ -197,58 +211,131 @@ private fun EditorContent(
             )
             VideoPlayer(
                 video = video,
-                initialPositionMs = playbackPositionMs,
+                initialPositionMs = uiState.playbackPositionMs,
+                seekRequest = uiState.seekRequest,
                 onPlaybackPositionChanged = onPlaybackPositionChanged,
+                onVideoDurationChanged = onVideoDurationChanged,
             )
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        DescriptionEditor(
+            uiState = uiState,
+            enabled = video != null && !uiState.isImporting,
+            onDescriptionTextChanged = onDescriptionTextChanged,
+            onDescriptionTimeChanged = onDescriptionTimeChanged,
+            onSaveDescription = onSaveDescription,
+            onEditDescription = onEditDescription,
+            onCancelDescriptionEditing = onCancelDescriptionEditing,
+            onDeleteDescription = onDeleteDescription,
+        )
+    }
+}
+
+@Composable
+private fun DescriptionEditor(
+    uiState: EditorUiState,
+    enabled: Boolean,
+    onDescriptionTextChanged: (String) -> Unit,
+    onDescriptionTimeChanged: (String) -> Unit,
+    onSaveDescription: () -> Unit,
+    onEditDescription: (Long) -> Unit,
+    onCancelDescriptionEditing: () -> Unit,
+    onDeleteDescription: () -> Unit,
+) {
+    val isEditing = uiState.editingDescriptionId != null
+    val timeText = if (uiState.descriptionFollowsPlayback) {
+        formatAdvTime(uiState.playbackPositionMs)
+    } else {
+        uiState.descriptionTimeText
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (isEditing) R.string.edit_description else R.string.new_description,
+                ),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            OutlinedTextField(
+                value = uiState.descriptionText,
+                onValueChange = onDescriptionTextChanged,
+                enabled = enabled,
+                label = { Text(stringResource(R.string.description_text)) },
+                placeholder = { Text(stringResource(R.string.description_placeholder)) },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = timeText,
+                onValueChange = onDescriptionTimeChanged,
+                enabled = enabled,
+                singleLine = true,
+                label = { Text(stringResource(R.string.description_time)) },
+                supportingText = { Text(stringResource(R.string.description_time_format)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = onSaveDescription,
+                enabled = enabled && uiState.descriptionText.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = stringResource(R.string.audio_descriptions),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                OutlinedTextField(
-                    value = descriptionText,
-                    onValueChange = onDescriptionTextChanged,
-                    enabled = video != null && !isImporting,
-                    label = { Text(stringResource(R.string.description_text)) },
-                    placeholder = { Text(stringResource(R.string.description_placeholder)) },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(
-                        R.string.current_description_time,
-                        formatAdvTime(playbackPositionMs),
+                    stringResource(
+                        if (isEditing) R.string.save_changes else R.string.add_description,
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
                 )
-                Button(
-                    onClick = onAddDescription,
-                    enabled = video != null && descriptionText.isNotBlank() && !isImporting,
+            }
+            if (isEditing) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.add_description))
-                }
-
-                if (descriptions.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.no_audio_descriptions),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.unsaved_descriptions),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    descriptions.forEachIndexed { index, description ->
-                        DescriptionItem(index + 1, description)
+                    TextButton(
+                        onClick = onCancelDescriptionEditing,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.cancel_editing))
                     }
+                    TextButton(
+                        onClick = onDeleteDescription,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.delete_description),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.description_list, uiState.descriptions.size),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (uiState.hasUnsavedChanges) {
+                Text(
+                    text = stringResource(R.string.unsaved_descriptions),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            if (uiState.descriptions.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_audio_descriptions),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            } else {
+                uiState.descriptions.forEachIndexed { index, description ->
+                    DescriptionItem(
+                        number = index + 1,
+                        description = description,
+                        selected = description.id == uiState.editingDescriptionId,
+                        onClick = { onEditDescription(description.id) },
+                    )
                 }
             }
         }
@@ -256,11 +343,23 @@ private fun EditorContent(
 }
 
 @Composable
-private fun DescriptionItem(number: Int, description: AudioDescription) {
+private fun DescriptionItem(
+    number: Int,
+    description: AudioDescription,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        onClick = onClick,
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
         shape = MaterialTheme.shapes.small,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .sizeIn(minHeight = 48.dp),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -314,7 +413,9 @@ private fun EmptyVideoArea(isImporting: Boolean) {
 private fun VideoPlayer(
     video: VideoProject,
     initialPositionMs: Long,
+    seekRequest: PlayerSeekRequest?,
     onPlaybackPositionChanged: (Uri, Long) -> Unit,
+    onVideoDurationChanged: (Uri, Long) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -333,8 +434,15 @@ private fun VideoPlayer(
         }
         while (isActive) {
             onPlaybackPositionChanged(video.videoUri, player.currentPosition)
+            if (player.duration > 0L) {
+                onVideoDurationChanged(video.videoUri, player.duration)
+            }
             delay(PLAYBACK_POSITION_UPDATE_MS)
         }
+    }
+
+    LaunchedEffect(player, seekRequest?.id) {
+        seekRequest?.let { player.seekTo(it.positionMs) }
     }
 
     DisposableEffect(player) {
@@ -379,8 +487,13 @@ private fun EmptyEditorPreview() {
             snackbarHostState = remember { SnackbarHostState() },
             onAddVideo = {},
             onPlaybackPositionChanged = { _, _ -> },
+            onVideoDurationChanged = { _, _ -> },
             onDescriptionTextChanged = {},
-            onAddDescription = {},
+            onDescriptionTimeChanged = {},
+            onSaveDescription = {},
+            onEditDescription = {},
+            onCancelDescriptionEditing = {},
+            onDeleteDescription = {},
         )
     }
 }
