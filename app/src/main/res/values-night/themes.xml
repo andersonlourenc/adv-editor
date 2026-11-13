@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ADVEditor" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#DCEBFF</item>
+        <item name="android:windowBackground">#111827</item>
+    </style>
+</resources>
