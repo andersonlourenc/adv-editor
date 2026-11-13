@@ -40,7 +40,8 @@ class AdvRepository(context: Context) {
         return parser.parse(read(file))
     }
 
-    fun save(project: VideoProject, descriptions: List<AudioDescription>) {
+    fun saveProject(project: VideoProject, descriptions: List<AudioDescription>) {
+        ensureVideo(project)
         val name = project.advName
         val bytes = writer.write(descriptions)
         checkSize(bytes.size)
@@ -59,6 +60,38 @@ class AdvRepository(context: Context) {
             throw error
         }
         runCatching { recover(name) }
+    }
+
+    private fun ensureVideo(project: VideoProject) {
+        val temporaryName = "adv-editor-copy-${project.name}"
+        val files = listFiles()
+        if (files.containsKey(project.name)) {
+            files[temporaryName]?.let { runCatching { delete(it) } }
+            return
+        }
+        files[temporaryName]?.let(::delete)
+
+        val directory = DocumentsContract.buildDocumentUriUsingTree(tree, DIRECTORY_ID)
+        val temporary = DocumentsContract.createDocument(
+            resolver,
+            directory,
+            resolver.getType(project.videoUri) ?: "video/*",
+            temporaryName,
+        ) ?: throw IOException("Não foi possível preparar a cópia do vídeo.")
+
+        try {
+            resolver.openInputStream(project.videoUri).use { source ->
+                if (source == null) throw IOException("Não foi possível abrir o vídeo.")
+                resolver.openOutputStream(temporary, "wt").use { target ->
+                    if (target == null) throw IOException("Não foi possível copiar o vídeo.")
+                    source.copyTo(target)
+                }
+            }
+            rename(temporary, project.name)
+        } catch (error: Exception) {
+            runCatching { delete(temporary) }
+            throw error
+        }
     }
 
     private fun writeTemporary(name: String, bytes: ByteArray): Uri {
@@ -118,7 +151,7 @@ class AdvRepository(context: Context) {
 
     private fun rename(uri: Uri, name: String): Uri =
         DocumentsContract.renameDocument(resolver, uri, name)
-            ?: throw IOException("Não foi possível concluir a gravação do ADV.")
+            ?: throw IOException("Não foi possível concluir a gravação.")
 
     private fun delete(uri: Uri) {
         if (!DocumentsContract.deleteDocument(resolver, uri)) {

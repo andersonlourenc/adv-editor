@@ -248,7 +248,7 @@ private fun EditorContent(
             enabled = uiState.canEdit && (uiState.hasUnsavedChanges || uiState.hasDraftChanges),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(if (uiState.isSaving) R.string.saving_adv else R.string.save_adv))
+            Text(stringResource(if (uiState.isSaving) R.string.saving_project else R.string.save_project))
         }
     }
 }

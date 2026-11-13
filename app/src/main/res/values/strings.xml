@@ -33,10 +33,10 @@
     <string name="library_access_error">Não foi possível acessar Movies/videos.</string>
     <string name="video_import_error">Não foi possível adicionar o vídeo.</string>
     <string name="storage_permission_denied">Permita o acesso ao armazenamento para adicionar vídeos neste dispositivo.</string>
-    <string name="save_adv">Salvar roteiro .adv</string>
-    <string name="saving_adv">Salvando roteiro…</string>
-    <string name="adv_saved">%1$s salvo em Movies/videos.</string>
-    <string name="adv_save_error">Não foi possível salvar o ADV. Suas alterações continuam no editor. Verifique o acesso à pasta e tente novamente.</string>
+    <string name="save_project">Salvar projeto</string>
+    <string name="saving_project">Salvando projeto…</string>
+    <string name="project_saved">%1$s e %2$s foram salvos em Movies/videos.</string>
+    <string name="project_save_error">Não foi possível salvar o vídeo e o ADV. Suas alterações continuam no editor. Verifique o acesso à pasta e tente novamente.</string>
     <string name="adv_load_error">Não foi possível abrir o ADV. A edição foi bloqueada para preservar o arquivo existente.</string>
     <string name="retry_adv_load">Tentar abrir novamente</string>
     <string name="adv_folder_explanation">Para abrir e salvar os roteiros, toque em “Usar esta pasta” na pasta Movies/videos.</string>

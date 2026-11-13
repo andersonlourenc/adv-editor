@@ -252,14 +252,16 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true)
             try {
-                withContext(Dispatchers.IO) { advRepository.save(project, snapshot.descriptions) }
+                withContext(Dispatchers.IO) {
+                    advRepository.saveProject(project, snapshot.descriptions)
+                }
                 _uiState.value = _uiState.value.copy(isSaving = false, hasUnsavedChanges = false)
-                showMessage(R.string.adv_saved, project.advName)
+                showMessage(R.string.project_saved, project.name, project.advName)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 _uiState.value = _uiState.value.copy(isSaving = false, needsFolderAccess = !advRepository.hasAccess())
                 if (error is AdvFormatException) _messages.send(error.message.orEmpty())
-                else showMessage(R.string.adv_save_error)
+                else showMessage(R.string.project_save_error)
             }
         }
     }
