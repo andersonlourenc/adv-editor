@@ -84,7 +84,6 @@ class VideoLibraryRepository(context: Context) {
         val selectionArgs = arrayOf(RELATIVE_VIDEOS_PATH)
         val sortOrder = "${MediaStore.Video.Media.DATE_MODIFIED} DESC, " +
             "${MediaStore.Video.Media.DISPLAY_NAME} COLLATE NOCASE ASC"
-        val advFiles = loadMediaStoreAdvFiles()
 
         contentResolver.query(
             videoCollection,
@@ -105,7 +104,6 @@ class VideoLibraryRepository(context: Context) {
                 videos += VideoProject(
                     name = name,
                     videoUri = videoUri,
-                    advUri = advFiles[name.baseName().lowercase(Locale.ROOT)],
                 )
             }
         }
@@ -113,45 +111,9 @@ class VideoLibraryRepository(context: Context) {
         return videos
     }
 
-    private fun loadMediaStoreAdvFiles(): Map<String, Uri> = runCatching {
-        val filesCollection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.Files.FileColumns.DISPLAY_NAME,
-        )
-        val selection = "${MediaStore.Files.FileColumns.RELATIVE_PATH} = ? AND " +
-            "${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ?"
-        val selectionArgs = arrayOf(RELATIVE_VIDEOS_PATH, "%.adv")
-        val advFiles = mutableMapOf<String, Uri>()
-
-        contentResolver.query(
-            filesCollection,
-            projection,
-            selection,
-            selectionArgs,
-            null,
-        )?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
-            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
-
-            while (cursor.moveToNext()) {
-                val name = cursor.getString(nameColumn) ?: continue
-                val uri = ContentUris.withAppendedId(
-                    filesCollection,
-                    cursor.getLong(idColumn),
-                )
-                advFiles[name.baseName().lowercase(Locale.ROOT)] = uri
-            }
-        }
-        advFiles
-    }.getOrDefault(emptyMap())
-
     private fun listLegacyProjects(): List<VideoProject> {
         val directory = legacyVideosDirectory()
         val files = directory.listFiles()?.filter(File::isFile).orEmpty()
-        val advFiles = files
-            .filter { it.extension.equals(ADV_EXTENSION, ignoreCase = true) }
-            .associateBy { it.nameWithoutExtension.lowercase(Locale.ROOT) }
 
         return files
             .filter { it.extension.lowercase(Locale.ROOT) in VIDEO_EXTENSIONS }
@@ -163,8 +125,6 @@ class VideoLibraryRepository(context: Context) {
                 VideoProject(
                     name = file.name,
                     videoUri = Uri.fromFile(file),
-                    advUri = advFiles[file.nameWithoutExtension.lowercase(Locale.ROOT)]
-                        ?.let(Uri::fromFile),
                 )
             }
     }
@@ -255,8 +215,6 @@ class VideoLibraryRepository(context: Context) {
     private fun String.extension(): String = substringAfterLast('.', missingDelimiterValue = "")
         .lowercase(Locale.ROOT)
 
-    private fun String.baseName(): String = substringBeforeLast('.', missingDelimiterValue = this)
-
     private fun String.toSafeFileName(): String = trim()
         .replace(UNSAFE_FILE_NAME_CHARACTERS, "_")
 
@@ -272,7 +230,6 @@ class VideoLibraryRepository(context: Context) {
     private companion object {
         private const val VIDEOS_DIRECTORY_NAME = "videos"
         private const val RELATIVE_VIDEOS_PATH = "Movies/videos/"
-        private const val ADV_EXTENSION = "adv"
         private const val VIDEO_MIME_PREFIX = "video/"
         private const val WRITE_MODE = "w"
         private val VIDEO_EXTENSIONS = setOf("mp4", "m4v", "mkv", "webm", "avi", "mov", "3gp")

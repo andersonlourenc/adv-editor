@@ -1,0 +1,64 @@
+package com.ifce.adveditor.data.parser
+
+import com.ifce.adveditor.data.model.AudioDescription
+import org.junit.Assert.*
+import org.junit.Test
+
+class AdvCodecTest {
+    private val parser = AdvParser()
+    private val writer = AdvWriter()
+
+    @Test fun writesCompatibleBytesInTimeOrder() {
+        val bytes = writer.write(listOf(
+            AudioDescription(9, 70_250, "A câmera mostra a área externa.", 84, 80),
+            AudioDescription(5, 5_500, "Uma pessoa entra na sala."),
+        ))
+        val expected = "1\r\n00:00:05,500\r\n70:100\r\nUma pessoa entra na sala.\r\n\r\n" +
+            "2\r\n00:01:10,250\r\n84:80\r\nA câmera mostra a área externa.\r\n"
+        assertArrayEquals(expected.toByteArray(Charsets.ISO_8859_1), bytes)
+        val loaded = parser.parse(bytes)
+        assertEquals(listOf(5_500L, 70_250L), loaded.map { it.timeMs })
+        assertEquals("A câmera mostra a área externa.", loaded[1].text)
+        assertEquals(84, loaded[1].speed)
+        assertEquals(80, loaded[1].volume)
+    }
+
+    @Test fun readsUnixLinesAndWhitespaceSeparators() {
+        val text = "1\n00:00:01,000\n70:100\nUma pessoa.\n  \n2\n00:00:02,000\n84:0\nOutra pessoa.\n"
+        assertEquals(2, parser.parse(text.toByteArray(Charsets.ISO_8859_1)).size)
+    }
+
+    @Test fun emptyScriptIsValid() {
+        assertTrue(parser.parse(writer.write(emptyList())).isEmpty())
+    }
+
+    @Test fun rejectsInvalidTimesIncludingOverflow() {
+        listOf("-1", "00:60:00,000", "00:00:60,000", "9999999999999999999:00:00,000")
+            .forEach { assertNull(AdvTime.parse(it)) }
+        assertEquals(3_723_004L, AdvTime.parse("01:02:03,004"))
+    }
+
+    @Test fun rejectsIncompleteOrInvalidBlocks() {
+        listOf(
+            "1\n00:00:01,000\n70:100", "1\n00:00:01,000\n70:101\nTexto",
+            "2\n00:00:01,000\n70:100\nTexto", "1\n00:70:01,000\n70:100\nTexto",
+        ).forEach { text ->
+            assertThrows(AdvFormatException::class.java) {
+                parser.parse(text.toByteArray(Charsets.ISO_8859_1))
+            }
+        }
+    }
+
+    @Test fun rejectsUnrepresentableCharactersInsteadOfReplacingThem() {
+        listOf("Pessoa 😀", "Uma “casa”", " ").forEach { text ->
+            assertThrows(AdvFormatException::class.java) {
+                writer.write(listOf(AudioDescription(1, 0, text)))
+            }
+        }
+    }
+
+    @Test fun normalizesParagraphsWithoutCreatingExtraBlocks() {
+        val bytes = writer.write(listOf(AudioDescription(1, 0, "Primeira linha.\n\nSegunda linha.")))
+        assertEquals("Primeira linha. Segunda linha.", parser.parse(bytes).single().text)
+    }
+}
