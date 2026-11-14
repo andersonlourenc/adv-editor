@@ -178,7 +178,7 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
 
     val addVideoDescription = stringResource(R.string.add_video)
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             Column {
                 TopAppBar(
