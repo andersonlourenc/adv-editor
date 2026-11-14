@@ -8,20 +8,26 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+    import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
@@ -50,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -173,29 +180,34 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.primary,
-                ),
-                actions = {
-                    IconButton(
-                        onClick = ::startVideoSelection,
-                        enabled = !uiState.isBusy,
-                        modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = addVideoDescription },
-                    ) {
-                        Text(
-                            text = "+",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.app_name)) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    actions = {
+                        IconButton(
+                            onClick = ::startVideoSelection,
+                            enabled = !uiState.isBusy,
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .semantics { contentDescription = addVideoDescription },
+                        ) {
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    },
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -238,6 +250,7 @@ private fun EditorContent(
             Text(
                 text = video.name,
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
             )
             VideoPlayer(
                 video = video,
@@ -269,7 +282,9 @@ private fun EditorContent(
             onClick = viewModel::saveAdv,
             shape = EditorCorner,
             enabled = uiState.canEdit && (uiState.hasUnsavedChanges || uiState.hasDraftChanges),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
         ) {
             Text(stringResource(if (uiState.isSaving) R.string.saving_project else R.string.save_project))
         }
@@ -303,16 +318,23 @@ private fun DescriptionEditor(
         disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
     )
 
-    Surface(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = EditorCorner,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = EditorCorner,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            ),
         ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             Text(
                 text = stringResource(
                     if (isEditing) R.string.edit_description else R.string.new_description,
@@ -336,9 +358,11 @@ private fun DescriptionEditor(
                 style = MaterialTheme.typography.labelMedium,
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
                     value = timeText,
@@ -348,8 +372,9 @@ private fun DescriptionEditor(
                     shape = EditorCorner,
                     colors = fieldColors,
                     modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp),
+                        .weight(1.1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 56.dp),
                 )
                 OutlinedButton(
                     onClick = onSaveDescription,
@@ -366,12 +391,16 @@ private fun DescriptionEditor(
                         if (canSaveDescription) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.outlineVariant,
                     ),
-                    modifier = Modifier.height(56.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 56.dp),
                 ) {
                     Text(
                         stringResource(
                             if (isEditing) R.string.save_changes else R.string.add_description,
                         ),
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -405,27 +434,44 @@ private fun DescriptionEditor(
                     }
                 }
             }
+            }
+        }
 
-            HorizontalDivider()
-            Text(
-                text = stringResource(R.string.description_list, uiState.descriptions.size),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (uiState.hasUnsavedChanges || uiState.hasDraftChanges) {
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
                 Text(
-                    text = stringResource(R.string.unsaved_descriptions),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(R.string.description_list, uiState.descriptions.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
+                if (uiState.hasUnsavedChanges || uiState.hasDraftChanges) {
+                    Text(
+                        text = stringResource(R.string.unsaved_descriptions),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.End,
+                    )
+                }
             }
             if (uiState.descriptions.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_audio_descriptions),
                     style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 uiState.descriptions.forEachIndexed { index, description ->
-                    if (index > 0) HorizontalDivider()
+                    if (index > 0) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
                     DescriptionItem(
                         number = index + 1,
                         description = description,
@@ -437,7 +483,6 @@ private fun DescriptionEditor(
             }
         }
     }
-}
 
 @Composable
 private fun DescriptionItem(
@@ -455,23 +500,40 @@ private fun DescriptionItem(
         } else {
             MaterialTheme.colorScheme.surface
         },
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier
-            .fillMaxWidth()
-            .sizeIn(minHeight = 48.dp),
+        shape = RectangleShape,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .heightIn(min = 64.dp),
         ) {
-            Text(
-                text = "$number · ${AdvTime.format(description.timeMs)}",
-                style = MaterialTheme.typography.labelLarge,
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface,
+                    ),
             )
-            Text(
-                text = description.text,
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "$number · ${AdvTime.format(description.timeMs)}",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = description.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -575,7 +637,8 @@ private fun VideoPlayer(
         update = { playerView -> playerView.player = player },
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(16f / 9f),
+            .aspectRatio(16f / 9f)
+            .clip(EditorCorner),
     )
 }
 
