@@ -548,6 +548,7 @@ private fun DescriptionItem(
                 enabled = enabled,
                 modifier = Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .align(Alignment.CenterVertically)
                     .semantics {
                         contentDescription = deleteDescriptionLabel
                     },
