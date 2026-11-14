@@ -8,12 +8,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.sizeIn
@@ -21,9 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -41,7 +45,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -79,9 +85,16 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val activity = LocalActivity.current
+    var chooseVideoAfterAuthorization by remember { mutableStateOf(false) }
     val folderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
-        onResult = { uri -> uri?.let(viewModel::authorizeFolder) },
+        onResult = { uri ->
+            if (uri == null) {
+                chooseVideoAfterAuthorization = false
+            } else {
+                viewModel.authorizeFolder(uri)
+            }
+        },
     )
     val videoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -140,6 +153,22 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
         }
     }
 
+    LaunchedEffect(chooseVideoAfterAuthorization, uiState.needsFolderAccess, uiState.isBusy) {
+        if (chooseVideoAfterAuthorization && !uiState.needsFolderAccess && !uiState.isBusy) {
+            chooseVideoAfterAuthorization = false
+            chooseVideo()
+        }
+    }
+
+    fun startVideoSelection() {
+        if (uiState.needsFolderAccess) {
+            chooseVideoAfterAuthorization = true
+            folderLauncher.launch(AdvRepository.initialDirectory)
+        } else {
+            chooseVideo()
+        }
+    }
+
     val addVideoDescription = stringResource(R.string.add_video)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -148,11 +177,12 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
                 title = { Text(stringResource(R.string.app_name)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.primary,
                 ),
                 actions = {
                     IconButton(
-                        onClick = ::chooseVideo,
+                        onClick = ::startVideoSelection,
                         enabled = !uiState.isBusy,
                         modifier = Modifier
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -182,7 +212,6 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
             EditorContent(
                 uiState = uiState,
                 viewModel = viewModel,
-                onAuthorizeFolder = { folderLauncher.launch(AdvRepository.initialDirectory) },
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -193,7 +222,6 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
 private fun EditorContent(
     uiState: EditorUiState,
     viewModel: EditorViewModel,
-    onAuthorizeFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -220,12 +248,7 @@ private fun EditorContent(
             )
         }
 
-        if (video != null && uiState.needsFolderAccess) {
-            Text(stringResource(R.string.adv_folder_explanation))
-            OutlinedButton(onClick = onAuthorizeFolder, enabled = !uiState.isBusy, shape = EditorCorner) {
-                Text(stringResource(R.string.authorize_adv_folder))
-            }
-        } else if (uiState.loadError != null) {
+        if (uiState.loadError != null) {
             Text(uiState.loadError, color = MaterialTheme.colorScheme.error)
             TextButton(onClick = viewModel::retryLoad, enabled = !uiState.isBusy) {
                 Text(stringResource(R.string.retry_adv_load))
@@ -270,8 +293,22 @@ private fun DescriptionEditor(
     } else {
         uiState.descriptionTimeText
     }
+    val canSaveDescription = enabled && uiState.descriptionText.isNotBlank()
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+        disabledBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
 
-    Surface(modifier = Modifier.fillMaxWidth(), shape = EditorCorner) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = EditorCorner,
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -289,29 +326,61 @@ private fun DescriptionEditor(
                 label = { Text(stringResource(R.string.description_text)) },
                 placeholder = { Text(stringResource(R.string.description_placeholder)) },
                 minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = timeText,
-                onValueChange = onDescriptionTimeChanged,
-                enabled = enabled,
-                singleLine = true,
-                label = { Text(stringResource(R.string.description_time)) },
-                supportingText = { Text(stringResource(R.string.description_time_format)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedButton(
-                onClick = onSaveDescription,
                 shape = EditorCorner,
-                enabled = enabled && uiState.descriptionText.isNotBlank(),
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = stringResource(R.string.description_time),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    stringResource(
-                        if (isEditing) R.string.save_changes else R.string.add_description,
-                    ),
+                OutlinedTextField(
+                    value = timeText,
+                    onValueChange = onDescriptionTimeChanged,
+                    enabled = enabled,
+                    singleLine = true,
+                    shape = EditorCorner,
+                    colors = fieldColors,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
                 )
+                OutlinedButton(
+                    onClick = onSaveDescription,
+                    shape = EditorCorner,
+                    enabled = canSaveDescription,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (canSaveDescription) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    modifier = Modifier.height(56.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            if (isEditing) R.string.save_changes else R.string.add_description,
+                        ),
+                    )
+                }
             }
+            Text(
+                text = stringResource(R.string.description_time_format),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 16.dp),
+            )
             if (isEditing) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

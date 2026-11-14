@@ -13,8 +13,8 @@
     <string name="current_description_time">Tempo atual: %1$s</string>
     <string name="description_time">Tempo</string>
     <string name="description_time_format">Use o formato HH:mm:ss,SSS</string>
-    <string name="add_description">Adicionar audiodescrição</string>
-    <string name="save_changes">Atualizar descrição</string>
+    <string name="add_description">Adicionar</string>
+    <string name="save_changes">Salvar</string>
     <string name="cancel_editing">Cancelar</string>
     <string name="delete_description">Excluir</string>
     <string name="description_list">Audiodescrições (%1$d)</string>
@@ -39,8 +39,6 @@
     <string name="project_save_error">Não foi possível salvar o vídeo e o ADV. Suas alterações continuam no editor. Verifique o acesso à pasta e tente novamente.</string>
     <string name="adv_load_error">Não foi possível abrir o ADV. A edição foi bloqueada para preservar o arquivo existente.</string>
     <string name="retry_adv_load">Tentar abrir novamente</string>
-    <string name="adv_folder_explanation">Para abrir e salvar os roteiros, toque em “Usar esta pasta” na pasta Movies/videos.</string>
-    <string name="authorize_adv_folder">Autorizar Movies/videos</string>
     <string name="discard_title">Descartar alterações?</string>
     <string name="discard_project_message">Você tem alterações no roteiro. Se continuar, elas serão perdidas.</string>
     <string name="discard_draft_message">Você alterou esta descrição. Deseja descartar a edição?</string>
