@@ -277,6 +277,7 @@ private fun EditorContent(
             onEditDescription = viewModel::editDescription,
             onCancelDescriptionEditing = viewModel::cancelDescriptionEditing,
             onDeleteDescription = viewModel::deleteDescription,
+            onDeleteDescriptionById = viewModel::deleteDescription,
         )
         Button(
             onClick = viewModel::saveAdv,
@@ -301,6 +302,7 @@ private fun DescriptionEditor(
     onEditDescription: (Long) -> Unit,
     onCancelDescriptionEditing: () -> Unit,
     onDeleteDescription: () -> Unit,
+    onDeleteDescriptionById: (Long) -> Unit,
 ) {
     val isEditing = uiState.editingDescriptionId != null
     val timeText = if (uiState.descriptionFollowsPlayback) {
@@ -478,6 +480,7 @@ private fun DescriptionEditor(
                         selected = description.id == uiState.editingDescriptionId,
                         enabled = enabled,
                         onClick = { onEditDescription(description.id) },
+                        onDelete = { onDeleteDescriptionById(description.id) },
                     )
                 }
             }
@@ -491,7 +494,13 @@ private fun DescriptionItem(
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
 ) {
+    val deleteDescriptionLabel = stringResource(
+        R.string.delete_description_item,
+        number,
+    )
+
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -532,6 +541,20 @@ private fun DescriptionItem(
                     text = description.text,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = onDelete,
+                enabled = enabled,
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .semantics {
+                        contentDescription = deleteDescriptionLabel
+                    },
+            ) {
+                Text(
+                    text = stringResource(R.string.delete_description),
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
         }
@@ -655,6 +678,7 @@ private fun DescriptionEditorPreview() {
             onEditDescription = {},
             onCancelDescriptionEditing = {},
             onDeleteDescription = {},
+            onDeleteDescriptionById = {},
         )
     }
 }

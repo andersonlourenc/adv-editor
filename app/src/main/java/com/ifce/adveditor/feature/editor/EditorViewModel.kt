@@ -191,10 +191,22 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteDescription() {
         if (!_uiState.value.canEdit) return
+        val editingId = _uiState.value.editingDescriptionId ?: return
+        deleteDescription(editingId)
+    }
+
+    fun deleteDescription(descriptionId: Long) {
+        if (!_uiState.value.canEdit) return
         val currentState = _uiState.value
-        val editingId = currentState.editingDescriptionId ?: return
-        _uiState.value = currentState.resetDescriptionEditor().copy(
-            descriptions = currentState.descriptions.filterNot { it.id == editingId },
+        if (currentState.descriptions.none { it.id == descriptionId }) return
+
+        val updatedState = if (currentState.editingDescriptionId == descriptionId) {
+            currentState.resetDescriptionEditor()
+        } else {
+            currentState
+        }
+        _uiState.value = updatedState.copy(
+            descriptions = currentState.descriptions.filterNot { it.id == descriptionId },
             hasUnsavedChanges = true,
         )
         postMessage(R.string.description_deleted)

@@ -17,6 +17,7 @@
     <string name="save_changes">Salvar</string>
     <string name="cancel_editing">Cancelar</string>
     <string name="delete_description">Excluir</string>
+    <string name="delete_description_item">Excluir audiodescrição %1$d</string>
     <string name="description_list">Audiodescrições (%1$d)</string>
     <string name="no_audio_descriptions">As audiodescrições adicionadas aparecerão aqui.</string>
     <string name="unsaved_descriptions">Alterações ainda não salvas</string>
