@@ -40,6 +40,10 @@ class AdvRepository(context: Context) {
         return parser.parse(read(file))
     }
 
+    fun listAdvFileNames(): Set<String> = listFiles()
+        .keys
+        .filterTo(linkedSetOf()) { it.endsWith(ADV_EXTENSION, ignoreCase = true) }
+
     fun saveProject(project: VideoProject, descriptions: List<AudioDescription>) {
         ensureVideo(project)
         val name = project.advName
@@ -167,6 +171,7 @@ class AdvRepository(context: Context) {
         private const val AUTHORITY = "com.android.externalstorage.documents"
         private const val DIRECTORY_ID = "primary:Movies/videos"
         private const val MAX_ADV_BYTES = 5 * 1024 * 1024
+        private const val ADV_EXTENSION = ".adv"
         private val tree = DocumentsContract.buildTreeDocumentUri(AUTHORITY, DIRECTORY_ID)
         val initialDirectory: Uri = DocumentsContract.buildDocumentUri(AUTHORITY, DIRECTORY_ID)
     }

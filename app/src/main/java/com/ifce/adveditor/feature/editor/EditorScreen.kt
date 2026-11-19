@@ -5,10 +5,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-    import androidx.compose.foundation.background
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +54,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -80,6 +82,8 @@ import com.ifce.adveditor.data.model.AudioDescription
 import com.ifce.adveditor.data.model.VideoProject
 import com.ifce.adveditor.data.repository.AdvRepository
 import com.ifce.adveditor.data.parser.AdvTime
+import com.ifce.adveditor.feature.projects.ProjectLibraryScreen
+import com.ifce.adveditor.feature.projects.ProjectListItem
 import com.ifce.adveditor.ui.theme.ADVEditorTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -91,13 +95,14 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val activity = LocalActivity.current
     var chooseVideoAfterAuthorization by remember { mutableStateOf(false) }
+    var projectAfterAuthorization by remember { mutableStateOf<VideoProject?>(null) }
     val folderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
         onResult = { uri ->
             if (uri == null) {
                 chooseVideoAfterAuthorization = false
+                projectAfterAuthorization = null
             } else {
                 viewModel.authorizeFolder(uri)
             }
@@ -124,12 +129,13 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
         }
     }
 
-    BackHandler(enabled = uiState.isBusy || uiState.hasUnsavedChanges || uiState.hasDraftChanges) {
-        if (!uiState.isBusy) viewModel.requestExit()
+    BackHandler(enabled = uiState.destination == EditorDestination.EDITOR) {
+        if (!uiState.isBusy) viewModel.requestProjectLibrary()
     }
     uiState.pendingAction?.let { action ->
         val message = when (action) {
-            PendingEditorAction.Exit, is PendingEditorAction.ChangeVideo -> R.string.discard_project_message
+            PendingEditorAction.ReturnToProjects,
+            is PendingEditorAction.ChangeVideo -> R.string.discard_project_message
             else -> R.string.discard_draft_message
         }
         AlertDialog(
@@ -137,9 +143,9 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
             title = { Text(stringResource(R.string.discard_title)) },
             text = { Text(stringResource(message)) },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.confirmDiscard { activity?.finish() }
-                }) { Text(stringResource(R.string.discard_confirm)) }
+                TextButton(onClick = viewModel::confirmDiscard) {
+                    Text(stringResource(R.string.discard_confirm))
+                }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissDiscard) {
@@ -160,10 +166,22 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
         }
     }
 
-    LaunchedEffect(chooseVideoAfterAuthorization, uiState.needsFolderAccess, uiState.isBusy) {
-        if (chooseVideoAfterAuthorization && !uiState.needsFolderAccess && !uiState.isBusy) {
-            chooseVideoAfterAuthorization = false
-            chooseVideo()
+    LaunchedEffect(
+        chooseVideoAfterAuthorization,
+        projectAfterAuthorization,
+        uiState.needsFolderAccess,
+        uiState.isBusy,
+    ) {
+        if (!uiState.needsFolderAccess && !uiState.isBusy) {
+            projectAfterAuthorization?.let { project ->
+                projectAfterAuthorization = null
+                viewModel.openProject(project)
+                return@LaunchedEffect
+            }
+            if (chooseVideoAfterAuthorization) {
+                chooseVideoAfterAuthorization = false
+                chooseVideo()
+            }
         }
     }
 
@@ -176,31 +194,53 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
         }
     }
 
-    val addVideoDescription = stringResource(R.string.add_video)
+    fun openProject(item: ProjectListItem) {
+        if (uiState.needsFolderAccess) {
+            projectAfterAuthorization = item.project
+            folderLauncher.launch(AdvRepository.initialDirectory)
+        } else {
+            viewModel.openProject(item.project)
+        }
+    }
+
+    val backToProjectsDescription = stringResource(R.string.back_to_projects)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
+                    title = {
+                        Text(
+                            stringResource(
+                                if (uiState.destination == EditorDestination.PROJECTS) {
+                                    R.string.app_name
+                                } else {
+                                    R.string.edit_project_title
+                                },
+                            ),
+                        )
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.primary,
                     ),
-                    actions = {
-                        IconButton(
-                            onClick = ::startVideoSelection,
-                            enabled = !uiState.isBusy,
-                            modifier = Modifier
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .semantics { contentDescription = addVideoDescription },
-                        ) {
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Medium,
-                            )
+                    navigationIcon = {
+                        if (uiState.destination == EditorDestination.EDITOR) {
+                            IconButton(
+                                onClick = viewModel::requestProjectLibrary,
+                                enabled = !uiState.isBusy,
+                                modifier = Modifier
+                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .semantics {
+                                        contentDescription = backToProjectsDescription
+                                    },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = null,
+                                )
+                            }
                         }
                     },
                 )
@@ -220,10 +260,27 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
             ) {
                 CircularProgressIndicator()
             }
+        } else if (uiState.destination == EditorDestination.PROJECTS) {
+            ProjectLibraryScreen(
+                projects = uiState.projects,
+                needsFolderAccess = uiState.needsFolderAccess,
+                isImporting = uiState.isImporting,
+                hasLoadError = uiState.hasProjectLoadError,
+                onNewProject = ::startVideoSelection,
+                onAuthorizeFolder = {
+                    folderLauncher.launch(AdvRepository.initialDirectory)
+                },
+                onRetry = viewModel::loadProjectLibrary,
+                onProjectClick = ::openProject,
+                modifier = Modifier.padding(innerPadding),
+            )
         } else {
             EditorContent(
                 uiState = uiState,
                 viewModel = viewModel,
+                onAuthorizeFolder = {
+                    folderLauncher.launch(AdvRepository.initialDirectory)
+                },
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -234,6 +291,7 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
 private fun EditorContent(
     uiState: EditorUiState,
     viewModel: EditorViewModel,
+    onAuthorizeFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -265,6 +323,37 @@ private fun EditorContent(
             Text(uiState.loadError, color = MaterialTheme.colorScheme.error)
             TextButton(onClick = viewModel::retryLoad, enabled = !uiState.isBusy) {
                 Text(stringResource(R.string.retry_adv_load))
+            }
+        }
+
+        if (uiState.needsFolderAccess) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = EditorCorner,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.folder_access_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.folder_access_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedButton(
+                        onClick = onAuthorizeFolder,
+                        shape = EditorCorner,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.authorize_folder))
+                    }
+                }
             }
         }
 

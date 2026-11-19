@@ -12,6 +12,8 @@ import com.ifce.adveditor.data.repository.VideoLibraryRepository
 import com.ifce.adveditor.data.repository.AdvRepository
 import com.ifce.adveditor.data.parser.AdvTime
 import com.ifce.adveditor.data.parser.AdvFormatException
+import com.ifce.adveditor.feature.projects.ProjectListItem
+import com.ifce.adveditor.feature.projects.hasSavedAdv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -36,7 +38,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private var nextSeekRequestId = 1L
 
     init {
-        loadCurrentVideo()
+        viewModelScope.launch { loadProjectLibraryState() }
+    }
+
+    fun loadProjectLibrary() {
+        if (_uiState.value.isBusy) return
+        viewModelScope.launch { loadProjectLibraryState() }
+    }
+
+    fun openProject(project: VideoProject) {
+        if (_uiState.value.isBusy) return
+        viewModelScope.launch { openEditorProject(project) }
     }
 
     fun importVideo(uri: Uri) {
@@ -58,7 +70,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     it.name.equals(result.fileName, ignoreCase = true)
                 } ?: videos.firstOrNull()
 
-                openProject(selectedVideo)
+                openEditorProject(selectedVideo)
                 if (result.wasCopied) {
                     showMessage(R.string.video_imported, result.fileName)
                 } else {
@@ -216,18 +228,26 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.value = _uiState.value.copy(pendingAction = null)
     }
 
-    fun requestExit() {
-        _uiState.value = _uiState.value.copy(pendingAction = PendingEditorAction.Exit)
+    fun requestProjectLibrary() {
+        val state = _uiState.value
+        if (state.isBusy || state.destination == EditorDestination.PROJECTS) return
+        if (state.hasUnsavedChanges || state.hasDraftChanges) {
+            _uiState.value = state.copy(
+                pendingAction = PendingEditorAction.ReturnToProjects,
+            )
+        } else {
+            loadProjectLibrary()
+        }
     }
 
-    fun confirmDiscard(onExit: () -> Unit) {
+    fun confirmDiscard() {
         val action = _uiState.value.pendingAction ?: return
         dismissDiscard()
         when (action) {
             is PendingEditorAction.ChangeVideo -> performImport(action.uri)
             is PendingEditorAction.Edit -> selectDescription(action.id)
             PendingEditorAction.Cancel -> _uiState.value = _uiState.value.resetDescriptionEditor()
-            PendingEditorAction.Exit -> onExit()
+            PendingEditorAction.ReturnToProjects -> loadProjectLibrary()
         }
     }
 
@@ -240,8 +260,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 val state = _uiState.value
                 if (state.hasUnsavedChanges || state.hasDraftChanges) {
                     _uiState.value = state.copy(isLoading = false, needsFolderAccess = false)
+                } else if (state.destination == EditorDestination.PROJECTS) {
+                    loadProjectLibraryState()
                 } else {
-                    openProject(state.video)
+                    openEditorProject(state.video)
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -253,7 +275,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun retryLoad() {
         if (_uiState.value.isBusy) return
-        viewModelScope.launch { openProject(_uiState.value.video) }
+        viewModelScope.launch { openEditorProject(_uiState.value.video) }
     }
 
     fun saveAdv() {
@@ -278,20 +300,33 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private suspend fun openProject(video: VideoProject?) {
-        _uiState.value = EditorUiState(video = video, isLoading = true)
+    private suspend fun openEditorProject(video: VideoProject?) {
+        _uiState.value = EditorUiState(
+            destination = EditorDestination.EDITOR,
+            video = video,
+            isLoading = true,
+        )
         val access = advRepository.hasAccess()
         if (!access || video == null) {
-            _uiState.value = EditorUiState(video = video, needsFolderAccess = !access)
+            _uiState.value = EditorUiState(
+                destination = EditorDestination.EDITOR,
+                video = video,
+                needsFolderAccess = !access,
+            )
             return
         }
         try {
             val descriptions = withContext(Dispatchers.IO) { advRepository.load(video) }
             nextDescriptionId = (descriptions.maxOfOrNull { it.id } ?: 0L) + 1
-            _uiState.value = EditorUiState(video = video, descriptions = descriptions)
+            _uiState.value = EditorUiState(
+                destination = EditorDestination.EDITOR,
+                video = video,
+                descriptions = descriptions,
+            )
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             _uiState.value = EditorUiState(
+                destination = EditorDestination.EDITOR,
                 video = video,
                 loadError = if (error is AdvFormatException) error.message else
                     getApplication<Application>().getString(R.string.adv_load_error),
@@ -306,22 +341,54 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun loadCurrentVideo() {
-        viewModelScope.launch {
-            if (!repository.canAccessLibrary()) {
-                _uiState.value = EditorUiState()
-                return@launch
-            }
+    private suspend fun loadProjectLibraryState() {
+        _uiState.value = EditorUiState(
+            destination = EditorDestination.PROJECTS,
+            isLoading = true,
+        )
+        if (!repository.canAccessLibrary()) {
+            _uiState.value = EditorUiState(
+                destination = EditorDestination.PROJECTS,
+                hasProjectLoadError = true,
+            )
+            showMessage(R.string.library_access_error)
+            return
+        }
 
-            try {
-                val video = withContext(Dispatchers.IO) {
-                    repository.listProjects().firstOrNull()
+        try {
+            val hasFolderAccess = advRepository.hasAccess()
+            val (videos, advFileNames) = withContext(Dispatchers.IO) {
+                val loadedVideos = repository.listProjects()
+                val loadedAdvNames = if (hasFolderAccess) {
+                    advRepository.listAdvFileNames()
+                } else {
+                    emptySet()
                 }
-                openProject(video)
-            } catch (_: VideoLibraryRepository.LibraryAccessException) {
-                _uiState.value = EditorUiState()
-                showMessage(R.string.library_access_error)
+                loadedVideos to loadedAdvNames
             }
+            val projects = videos.map { project ->
+                ProjectListItem(
+                    project = project,
+                    hasSavedAdv = if (hasFolderAccess) {
+                        hasSavedAdv(project.name, advFileNames)
+                    } else {
+                        null
+                    },
+                )
+            }
+            _uiState.value = EditorUiState(
+                destination = EditorDestination.PROJECTS,
+                projects = projects,
+                needsFolderAccess = !hasFolderAccess,
+            )
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            _uiState.value = EditorUiState(
+                destination = EditorDestination.PROJECTS,
+                hasProjectLoadError = true,
+                needsFolderAccess = !advRepository.hasAccess(),
+            )
+            showMessage(R.string.library_access_error)
         }
     }
 
@@ -335,6 +402,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 }
 
 data class EditorUiState(
+    val destination: EditorDestination = EditorDestination.PROJECTS,
+    val projects: List<ProjectListItem> = emptyList(),
     val video: VideoProject? = null,
     val playbackPositionMs: Long = 0L,
     val videoDurationMs: Long = 0L,
@@ -351,11 +420,13 @@ data class EditorUiState(
     val isImporting: Boolean = false,
     val isSaving: Boolean = false,
     val needsFolderAccess: Boolean = false,
+    val hasProjectLoadError: Boolean = false,
     val loadError: String? = null,
     val pendingAction: PendingEditorAction? = null,
 ) {
     val isBusy: Boolean get() = isLoading || isImporting || isSaving
-    val canEdit: Boolean get() = video != null && !isBusy && !needsFolderAccess && loadError == null
+    val canEdit: Boolean get() = destination == EditorDestination.EDITOR &&
+        video != null && !isBusy && !needsFolderAccess && loadError == null
     val hasDraftChanges: Boolean get() {
         val original = descriptions.firstOrNull { it.id == editingDescriptionId }
         return if (original == null) descriptionText.isNotBlank() else
@@ -367,7 +438,12 @@ sealed interface PendingEditorAction {
     data class ChangeVideo(val uri: Uri) : PendingEditorAction
     data class Edit(val id: Long) : PendingEditorAction
     data object Cancel : PendingEditorAction
-    data object Exit : PendingEditorAction
+    data object ReturnToProjects : PendingEditorAction
+}
+
+enum class EditorDestination {
+    PROJECTS,
+    EDITOR,
 }
 
 data class PlayerSeekRequest(
