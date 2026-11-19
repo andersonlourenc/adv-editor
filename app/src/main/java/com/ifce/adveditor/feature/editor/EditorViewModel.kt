@@ -127,12 +127,24 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val editingId = currentState.editingDescriptionId
+        val original = currentState.descriptions.firstOrNull { it.id == editingId }
+        val preservedDuration = original
+            ?.let { (it.endTimeMs - it.timeMs).coerceAtLeast(0L) }
+            ?: 0L
+        val calculatedEndTime = timeMs + preservedDuration
+        val endTimeMs = if (currentState.videoDurationMs > 0L) {
+            calculatedEndTime.coerceAtMost(currentState.videoDurationMs)
+        } else {
+            calculatedEndTime
+        }
         val description = AudioDescription(
             id = editingId ?: nextDescriptionId++,
             timeMs = timeMs,
+            endTimeMs = endTimeMs,
             text = text,
             speed = currentState.descriptionSpeed,
             volume = currentState.descriptionVolume,
+            pitch = currentState.descriptionPitch,
         )
         val otherDescriptions = currentState.descriptions.filterNot { it.id == editingId }
         val hasNearbyDescription = otherDescriptions.any {
@@ -172,6 +184,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             descriptionFollowsPlayback = false,
             descriptionSpeed = description.speed,
             descriptionVolume = description.volume,
+            descriptionPitch = description.pitch,
             editingDescriptionId = description.id,
             seekRequest = PlayerSeekRequest(
                 id = nextSeekRequestId++,
@@ -342,7 +355,8 @@ data class EditorUiState(
     val descriptionTimeText: String = "",
     val descriptionFollowsPlayback: Boolean = true,
     val descriptionSpeed: Int = 70,
-    val descriptionVolume: Int = 100,
+    val descriptionVolume: Int = 200,
+    val descriptionPitch: Int = 50,
     val editingDescriptionId: Long? = null,
     val descriptions: List<AudioDescription> = emptyList(),
     val hasUnsavedChanges: Boolean = false,
@@ -380,7 +394,8 @@ private fun EditorUiState.resetDescriptionEditor(): EditorUiState = copy(
     descriptionTimeText = "",
     descriptionFollowsPlayback = true,
     descriptionSpeed = 70,
-    descriptionVolume = 100,
+    descriptionVolume = 200,
+    descriptionPitch = 50,
     editingDescriptionId = null,
 )
 

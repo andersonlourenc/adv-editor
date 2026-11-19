@@ -21,4 +21,17 @@ object AdvTime {
             timeMs / 1_000 % 60, timeMs % 1_000,
         )
     }
+
+    fun parseRange(value: String): LongRange? {
+        val parts = value.split("-->", limit = 2)
+        val start = parse(parts[0]) ?: return null
+        val end = if (parts.size == 2) parse(parts[1]) ?: return null else start
+        if (end < start) return null
+        return start..end
+    }
+
+    fun formatRange(startTimeMs: Long, endTimeMs: Long): String {
+        require(endTimeMs >= startTimeMs)
+        return "${format(startTimeMs)} --> ${format(endTimeMs)}"
+    }
 }
