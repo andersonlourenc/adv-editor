@@ -15,12 +15,9 @@ class AdvWriter {
             }
             val text = description.text.trim().replace(Regex("[\\r\\n]+"), " ")
             if (text.isBlank()) throw AdvFormatException("A descrição ${index + 1} está vazia.")
-            if (!Charsets.ISO_8859_1.newEncoder().canEncode(text) ||
-                text.any { it.isISOControl() && it != '\t' }
-            ) {
+            if (text.any { it.isISOControl() && it != '\t' }) {
                 throw AdvFormatException(
-                    "A descrição ${index + 1} contém caracteres incompatíveis com ADV. " +
-                        "Remova emojis ou substitua símbolos especiais.",
+                    "A descrição ${index + 1} contém caracteres de controle inválidos.",
                 )
             }
             "${index + 1}\r\n" +
@@ -28,6 +25,6 @@ class AdvWriter {
                 "${description.speed}:${description.volume}:${description.pitch}\r\n$text"
         }.joinToString("\r\n\r\n")
         return (if (content.isEmpty()) content else "$content\r\n")
-            .toByteArray(Charsets.ISO_8859_1)
+            .toByteArray(Charsets.UTF_8)
     }
 }

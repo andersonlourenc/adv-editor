@@ -1,12 +1,15 @@
 package com.ifce.adveditor.data.parser
 
 import com.ifce.adveditor.data.model.AudioDescription
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 class AdvFormatException(message: String) : IllegalArgumentException(message)
 
 class AdvParser {
     fun parse(bytes: ByteArray): List<AudioDescription> {
-        val content = bytes.toString(Charsets.ISO_8859_1)
+        val content = decodeUtf8(bytes)
             .replace("\r\n", "\n").replace('\r', '\n').trim()
         if (content.isEmpty()) return emptyList()
 
@@ -48,5 +51,34 @@ class AdvParser {
                     pitch = pitch,
                 )
             }.sortedBy { it.timeMs }
+    }
+
+    private fun decodeUtf8(bytes: ByteArray): String {
+        val content = if (
+            bytes.size >= UTF8_BOM.size &&
+            bytes.take(UTF8_BOM.size) == UTF8_BOM
+        ) {
+            bytes.copyOfRange(UTF8_BOM.size, bytes.size)
+        } else {
+            bytes
+        }
+
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+
+        return try {
+            decoder.decode(ByteBuffer.wrap(content)).toString()
+        } catch (_: CharacterCodingException) {
+            throw AdvFormatException("O arquivo ADV não está codificado em UTF-8.")
+        }
+    }
+
+    private companion object {
+        val UTF8_BOM = listOf(
+            0xEF.toByte(),
+            0xBB.toByte(),
+            0xBF.toByte()
+        )
     }
 }

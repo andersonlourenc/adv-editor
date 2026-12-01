@@ -25,7 +25,7 @@ class AdvCodecTest {
             "70:200:50\r\nUma pessoa entra na sala.\r\n\r\n" +
             "2\r\n00:01:10,250 --> 00:01:12,500\r\n" +
             "84:160:40\r\nA câmera mostra a área externa.\r\n"
-        assertArrayEquals(expected.toByteArray(Charsets.ISO_8859_1), bytes)
+        assertArrayEquals(expected.toByteArray(Charsets.UTF_8), bytes)
         val loaded = parser.parse(bytes)
         assertEquals(listOf(5_500L, 70_250L), loaded.map { it.timeMs })
         assertEquals("A câmera mostra a área externa.", loaded[1].text)
@@ -37,7 +37,7 @@ class AdvCodecTest {
 
     @Test fun readsUnixLinesAndWhitespaceSeparators() {
         val text = "1\n00:00:01,000\n70:100\nUma pessoa.\n  \n2\n00:00:02,000\n84:0\nOutra pessoa.\n"
-        val loaded = parser.parse(text.toByteArray(Charsets.ISO_8859_1))
+        val loaded = parser.parse(text.toByteArray(Charsets.UTF_8))
         assertEquals(2, loaded.size)
         assertEquals(200, loaded[0].volume)
         assertEquals(50, loaded[0].pitch)
@@ -46,7 +46,7 @@ class AdvCodecTest {
     @Test fun readsLegacyTimeRangeAndVoiceSettings() {
         val text = "1\n00:00:13,164 --> 00:00:13,164\n200:160:50\n" +
             "Uma pessoa bate com a bengala no chão.\n"
-        val description = parser.parse(text.toByteArray(Charsets.ISO_8859_1)).single()
+        val description = parser.parse(text.toByteArray(Charsets.UTF_8)).single()
         assertEquals(13_164L, description.timeMs)
         assertEquals(13_164L, description.endTimeMs)
         assertEquals(200, description.speed)
@@ -73,17 +73,42 @@ class AdvCodecTest {
             "2\n00:00:01,000\n70:100\nTexto", "1\n00:70:01,000\n70:100\nTexto",
         ).forEach { text ->
             assertThrows(AdvFormatException::class.java) {
-                parser.parse(text.toByteArray(Charsets.ISO_8859_1))
+                parser.parse(text.toByteArray(Charsets.UTF_8))
             }
         }
     }
 
-    @Test fun rejectsUnrepresentableCharactersInsteadOfReplacingThem() {
-        listOf("Pessoa 😀", "Uma “casa”", " ").forEach { text ->
+    @Test fun writesAndReadsUtf8Characters() {
+        val text = "A criança observa o céu. El niño camina. Déjà vu. Uma “casa”."
+        val loaded = parser.parse(
+            writer.write(listOf(AudioDescription(1, 0, text)))
+        ).single()
+        assertEquals(text, loaded.text)
+    }
+
+    @Test fun rejectsBlankTextAndInvalidControlCharacters() {
+        listOf(" ", "Texto\u0000inválido").forEach { text ->
             assertThrows(AdvFormatException::class.java) {
                 writer.write(listOf(AudioDescription(1, 0, text)))
             }
         }
+    }
+
+    @Test fun rejectsInvalidUtf8() {
+        assertThrows(AdvFormatException::class.java) {
+            parser.parse(byteArrayOf(0xC3.toByte(), 0x28))
+        }
+    }
+
+    @Test fun readsUtf8WithBom() {
+        val content = "1\n00:00:01,000\n70:100\nDescrição em UTF-8."
+            .toByteArray(Charsets.UTF_8)
+        val bytes = byteArrayOf(
+            0xEF.toByte(),
+            0xBB.toByte(),
+            0xBF.toByte()
+        ) + content
+        assertEquals("Descrição em UTF-8.", parser.parse(bytes).single().text)
     }
 
     @Test fun normalizesParagraphsWithoutCreatingExtraBlocks() {
