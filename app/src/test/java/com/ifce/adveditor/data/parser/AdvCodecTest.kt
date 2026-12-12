@@ -115,4 +115,35 @@ class AdvCodecTest {
         val bytes = writer.write(listOf(AudioDescription(1, 0, "Primeira linha.\n\nSegunda linha.")))
         assertEquals("Primeira linha. Segunda linha.", parser.parse(bytes).single().text)
     }
+
+    @Test fun rejectsNegativeTimeAndReversedRange() {
+        assertThrows(AdvFormatException::class.java) {
+            writer.write(listOf(AudioDescription(1, -1, "Texto")))
+        }
+
+        assertThrows(AdvFormatException::class.java) {
+            writer.write(
+                listOf(
+                    AudioDescription(
+                        id = 1,
+                        timeMs = 5_000,
+                        endTimeMs = 4_000,
+                        text = "Texto",
+                    )
+                )
+            )
+        }
+    }
+
+    @Test fun rejectsInvalidVoiceRangesWhenWriting() {
+        listOf(
+            AudioDescription(1, 0, "Texto", speed = 0),
+            AudioDescription(1, 0, "Texto", volume = 201),
+            AudioDescription(1, 0, "Texto", pitch = 100),
+        ).forEach { description ->
+            assertThrows(AdvFormatException::class.java) {
+                writer.write(listOf(description))
+            }
+        }
+    }
 }
