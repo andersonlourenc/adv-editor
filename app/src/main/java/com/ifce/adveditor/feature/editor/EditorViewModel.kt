@@ -259,7 +259,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 _uiState.value = _uiState.value.copy(isLoading = false)
-                _messages.send(error.message ?: "Não foi possível autorizar Movies/videos.")
+                _messages.send(error.message ?: "Não foi possível autorizar Movies.")
             }
         }
     }

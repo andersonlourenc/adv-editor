@@ -11,7 +11,7 @@ O Editor não edita imagens do vídeo, não corta a mídia, não mistura uma fai
 Antes de iniciar, confirme que:
 
 - existe um vídeo no armazenamento do aparelho;
-- o aparelho possui espaço para copiar o vídeo para `Movies/videos`;
+- o aparelho possui espaço para copiar o vídeo para `Movies`;
 - o Android possui uma voz de síntese configurada, caso a revisão também seja feita no Player;
 - o vídeo tem duração suficiente para os intervalos que serão registrados.
 
@@ -20,10 +20,10 @@ Antes de iniciar, confirme que:
 1. Abra o ADV Editor.
 2. Toque no botão `+`.
 3. Escolha um vídeo pelo seletor do Android.
-4. Aguarde a importação, quando o arquivo ainda não estiver em `Movies/videos`.
+4. Aguarde a importação, quando o arquivo ainda não estiver em `Movies`.
 5. Confira o título e a imagem do vídeo.
 
-O Editor utiliza `Movies/videos` como pasta de trabalho. Quando o vídeo escolhido está em outra pasta, uma cópia é preparada nessa localização. O vídeo original não é alterado.
+O Editor utiliza `Movies` como pasta de trabalho. Quando o vídeo escolhido está em outra pasta, uma cópia é preparada nessa localização. O vídeo original não é alterado.
 
 ## Adicionar uma descrição
 
@@ -54,7 +54,7 @@ Use a ação `Excluir` da entrada correspondente. Antes de remover, confirme o t
 O Editor salva o ADV com o nome derivado do vídeo:
 
 ```text
-Movies/videos/
+Movies/
   curta.mp4
   curta.adv
 ```
@@ -72,13 +72,13 @@ Quando um vídeo que já possui ADV é selecionado, o Editor tenta carregar as d
 | `Adicionar` desabilitado | texto vazio ou tempo inválido | preencher o texto e usar o formato indicado |
 | vídeo não aparece | extensão não aceita ou acesso indisponível | conferir a mídia e selecionar novamente |
 | cópia não termina | armazenamento insuficiente ou fonte indisponível | liberar espaço e repetir a importação |
-| projeto não salva | pasta sem acesso ou entrada inválida | autorizar `Movies/videos` e revisar os erros |
+| projeto não salva | espaço insuficiente ou entrada inválida | liberar espaço e revisar os erros |
 | descrição não aparece no Player | nomes-base diferentes | usar o mesmo nome antes das extensões |
 | fala começa cortada | marcações muito próximas ou texto longo | revisar o intervalo e reduzir o texto |
 
 ## Revisão antes de entregar
 
-- [ ] O vídeo está em `Movies/videos`.
+- [ ] O vídeo está em `Movies`.
 - [ ] O arquivo `.adv` tem o mesmo nome-base.
 - [ ] Todas as descrições têm texto.
 - [ ] Os tempos estão em ordem.

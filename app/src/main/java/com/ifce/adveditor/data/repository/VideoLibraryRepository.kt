@@ -207,10 +207,8 @@ class VideoLibraryRepository(context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private fun legacyVideosDirectory(): File = File(
-        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-        VIDEOS_DIRECTORY_NAME,
-    )
+    private fun legacyVideosDirectory(): File =
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
 
     private fun String.extension(): String = substringAfterLast('.', missingDelimiterValue = "")
         .lowercase(Locale.ROOT)
@@ -228,8 +226,7 @@ class VideoLibraryRepository(context: Context) {
     class VideoImportException(cause: Throwable? = null) : IOException(cause)
 
     private companion object {
-        private const val VIDEOS_DIRECTORY_NAME = "videos"
-        private const val RELATIVE_VIDEOS_PATH = "Movies/videos/"
+        private const val RELATIVE_VIDEOS_PATH = "Movies/"
         private const val VIDEO_MIME_PREFIX = "video/"
         private const val WRITE_MODE = "w"
         private val VIDEO_EXTENSIONS = setOf("mp4", "m4v", "mkv", "webm", "avi", "mov", "3gp")

@@ -168,7 +168,7 @@ fun EditorRoute(viewModel: EditorViewModel = viewModel()) {
     }
 
     fun startVideoSelection() {
-        if (uiState.needsFolderAccess) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && uiState.needsFolderAccess) {
             chooseVideoAfterAuthorization = true
             folderLauncher.launch(AdvRepository.initialDirectory)
         } else {

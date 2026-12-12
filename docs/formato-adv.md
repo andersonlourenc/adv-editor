@@ -8,7 +8,7 @@ O Editor não incorpora a audiodescrição ao vídeo, não recodifica a mídia e
 
 ## Organização dos arquivos
 
-Ao salvar um projeto, o Editor mantém o vídeo e o roteiro na pasta `Movies/videos`. O nome do roteiro é derivado do nome do vídeo:
+Ao salvar um projeto, o Editor mantém o vídeo e o roteiro na pasta `Movies`. O nome do roteiro é derivado do nome do vídeo:
 
 ```text
 filme.mp4

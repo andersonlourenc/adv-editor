@@ -29,7 +29,7 @@ O editor não modifica o vídeo e não gera descrições automaticamente.
 
 ## Local dos arquivos
 
-Os arquivos são salvos na pasta `Movies/videos`.
+Os arquivos são salvos na pasta `Movies`.
 
 O vídeo e o arquivo ADV utilizam o mesmo nome-base:
 

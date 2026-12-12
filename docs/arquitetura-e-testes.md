@@ -17,7 +17,7 @@ Escrever, revisar e ordenar descrições
 Validar e salvar vídeo + arquivo ADV
 ```
 
-O vídeo é uma referência visual para a autoria. O resultado produzido pelo Editor é o arquivo ADV separado, salvo junto do vídeo em `Movies/videos`.
+O vídeo é uma referência visual para a autoria. O resultado produzido pelo Editor é o arquivo ADV separado, salvo junto do vídeo em `Movies`.
 
 ## Organização por responsabilidade
 
@@ -29,8 +29,8 @@ O vídeo é uma referência visual para a autoria. O resultado produzido pelo Ed
 
 ### Vídeo
 
-- `VideoLibraryRepository` localiza vídeos disponíveis em `Movies/videos` e importa uma cópia quando o arquivo escolhido está em outro local.
-- No Android 10 ou superior, a importação usa `MediaStore` com caminho relativo `Movies/videos/`.
+- `VideoLibraryRepository` localiza vídeos disponíveis em `Movies` e importa uma cópia quando o arquivo escolhido está em outro local.
+- No Android 10 ou superior, a importação usa `MediaStore` com caminho relativo `Movies/`.
 - Em versões anteriores, o repositório utiliza a pasta pública de vídeos e atualiza o MediaScanner.
 - O repositório aceita `mp4`, `m4v`, `mkv`, `webm`, `avi`, `mov` e `3gp`, desde que o aparelho consiga decodificar o arquivo.
 
@@ -39,7 +39,7 @@ O vídeo é uma referência visual para a autoria. O resultado produzido pelo Ed
 - `AdvParser` converte o conteúdo existente em objetos `AudioDescription`.
 - `AdvWriter` valida, ordena, renumera e grava os blocos em UTF-8.
 - `AdvTime` converte a representação visual do tempo para milissegundos e faz o caminho inverso.
-- `AdvRepository` lista os arquivos, prepara a cópia do vídeo, lê o ADV e realiza a gravação segura.
+- `AdvRepository` lê e grava o ADV junto do vídeo, usando `MediaStore` no Android 10 ou superior e o seletor de pasta apenas em versões anteriores.
 
 ### Reprodução
 
@@ -47,11 +47,12 @@ AndroidX Media3/ExoPlayer apresenta o vídeo e fornece sua posição corrente. O
 
 ## Fluxo de importação
 
-1. O usuário toca em `+` e escolhe um vídeo.
+1. O usuário toca em `+` e escolhe um vídeo de qualquer pasta do dispositivo.
 2. O aplicativo verifica nome, extensão e tipo MIME.
-3. Se necessário, copia o vídeo para `Movies/videos` usando arquivo temporário.
-4. O vídeo é publicado somente depois que a cópia termina.
-5. O projeto é aberto no Editor e o ADV correspondente é carregado quando existe.
+3. Se necessário, copia o vídeo para `Movies` usando arquivo temporário.
+4. No Android 10 ou superior, a cópia e o ADV são gravados em `Movies` pelo `MediaStore`, sem solicitar autorização manual da pasta.
+5. O vídeo é publicado somente depois que a cópia termina.
+6. O projeto é aberto no Editor e o ADV correspondente é carregado quando existe.
 
 Se já houver um arquivo com o mesmo nome, o aplicativo evita criar uma segunda cópia. Isso mantém o pareamento previsível e reduz arquivos duplicados.
 
@@ -118,7 +119,7 @@ Gerar o APK:
 ## Verificação manual
 
 - selecionar vídeo da pasta Downloads;
-- confirmar a cópia para `Movies/videos`;
+- confirmar a cópia para `Movies`;
 - criar uma descrição usando a posição corrente;
 - digitar outro tempo e validar a conversão;
 - editar e excluir uma entrada;
